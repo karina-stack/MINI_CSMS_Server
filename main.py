@@ -1,6 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from datetime import datetime
 from database import engine, Base, SessionLocal
 import models
+import schemas
 
 app = FastAPI()
 
@@ -12,39 +14,28 @@ def home():
     return {"message": "Mini CSMS is running!"}
 
 
-@app.post("/chargers")
-def add_charger(
-    charger_id: int,
-    name: str,
-    location: str
-):
+@app.post("/chargers", response_model=schemas.ChargerResponse)
+def add_charger(charger: schemas.ChargerCreate):
+
     db = SessionLocal()
 
-    charger = models.Charger(
-        charger_id=charger_id,
-        name=name,
-        location=location,
+    new_charger = models.Charger(
+        charger_id=charger.charger_id,
+        name=charger.name,
+        location=charger.location,
         status="Available"
     )
 
-    db.add(charger)
+    db.add(new_charger)
     db.commit()
-    db.refresh(charger)
+    db.refresh(new_charger)
 
     db.close()
 
-    return {
-        "message": "Charger added successfully",
-        "charger": {
-            "charger_id": charger.charger_id,
-            "name": charger.name,
-            "location": charger.location,
-            "status": charger.status
-        }
-    }
+    return new_charger
 
 
-@app.get("/chargers")
+@app.get("/chargers", response_model=list[schemas.ChargerResponse])
 def get_chargers():
     db = SessionLocal()
 
@@ -55,7 +46,10 @@ def get_chargers():
     return chargers
 
 
-@app.get("/chargers/{charger_id}")
+@app.get(
+    "/chargers/{charger_id}",
+    response_model=schemas.ChargerResponse
+)
 def get_charger(charger_id: int):
 
     db = SessionLocal()
@@ -66,13 +60,17 @@ def get_charger(charger_id: int):
 
     db.close()
 
-    if charger:
-        return charger
+    if not charger:
+        raise HTTPException(
+            status_code=404,
+            detail="Charger not found"
+    )
+    return charger
 
-    return {"message": "Charger not found"}
-
-
-@app.put("/chargers/{charger_id}/status")
+@app.put(
+    "/chargers/{charger_id}/status",
+    response_model=schemas.ChargerResponse
+)
 def update_charger_status(charger_id: int, status: str):
 
     db = SessionLocal()
@@ -83,7 +81,10 @@ def update_charger_status(charger_id: int, status: str):
 
     if not charger:
         db.close()
-        return {"message": "Charger not found"}
+        raise HTTPException(
+            status_code=404,
+            detail="Charger not found"
+        )
 
     charger.status = status
 
@@ -92,12 +93,9 @@ def update_charger_status(charger_id: int, status: str):
 
     db.close()
 
-    return {
-        "message": "Charger status updated successfully",
-        "charger": charger
-    }
+    return charger
 
-@app.post("/transactions/start")
+@app.post("/transactions/start", response_model=schemas.TransactionResponse)
 def start_transaction(charger_id: int):
 
     db = SessionLocal()
@@ -108,15 +106,16 @@ def start_transaction(charger_id: int):
 
     if not charger:
         db.close()
-        return {"message": "Charger not found"}
+        raise HTTPException(status_code=404, detail="Charger not found")
 
     if charger.status != "Available":
         db.close()
-        return {"message": "Charger is not available"}
+        raise HTTPException(status_code=400, detail="Charger is not available")
 
     transaction = models.Transaction(
         charger_id=charger_id,
-        status="Active"
+        status="Active",
+        start_time=datetime.now()
     )
 
     db.add(transaction)
@@ -128,12 +127,13 @@ def start_transaction(charger_id: int):
 
     db.close()
 
-    return {
-        "message": "Charging started successfully",
-        "transaction": transaction
-    }
+    return transaction
 
-@app.put("/transactions/{transaction_id}/stop")
+
+@app.put(
+    "/transactions/{transaction_id}/stop",
+    response_model=schemas.TransactionResponse
+)
 def stop_transaction(transaction_id: int):
 
     db = SessionLocal()
@@ -144,13 +144,14 @@ def stop_transaction(transaction_id: int):
 
     if not transaction:
         db.close()
-        return {"message": "Transaction not found"}
+        raise HTTPException(status_code=404, detail="Transaction not found")
 
     if transaction.status != "Active":
         db.close()
-        return {"message": "Transaction is not active"}
+        raise HTTPException(status_code=400, detail="Transaction is not active")
 
     transaction.status = "Completed"
+    transaction.stop_time = datetime.now()
 
     charger = db.query(models.Charger).filter(
         models.Charger.charger_id == transaction.charger_id
@@ -164,12 +165,9 @@ def stop_transaction(transaction_id: int):
 
     db.close()
 
-    return {
-        "message": "Charging stopped successfully",
-        "transaction": transaction
-    }
+    return transaction
 
-@app.get("/transactions")
+@app.get("/transactions", response_model=list[schemas.TransactionResponse])
 def get_transactions():
 
     db = SessionLocal()
@@ -180,7 +178,10 @@ def get_transactions():
 
     return transactions
 
-@app.get("/transactions/{transaction_id}")
+@app.get(
+    "/transactions/{transaction_id}",
+    response_model=schemas.TransactionResponse
+)
 def get_transaction(transaction_id: int):
 
     db = SessionLocal()
@@ -189,9 +190,13 @@ def get_transaction(transaction_id: int):
         models.Transaction.transaction_id == transaction_id
     ).first()
 
+    if not transaction:
+        db.close()
+        raise HTTPException(
+            status_code=404,
+            detail="Transaction not found"
+        )
+
     db.close()
 
-    if transaction:
-        return transaction
-
-    return {"message": "Transaction is not found"}
+    return transaction

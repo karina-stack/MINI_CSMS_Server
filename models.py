@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Column, Integer, String, DateTime
 from database import Base
 
 
@@ -17,3 +17,5 @@ class Transaction(Base):
     transaction_id = Column(Integer, primary_key=True, index=True)
     charger_id = Column(Integer)
     status = Column(String, default="Active")
+    start_time = Column(DateTime)
+    stop_time = Column(DateTime)
