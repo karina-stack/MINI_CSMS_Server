@@ -194,4 +194,4 @@ def get_transaction(transaction_id: int):
     if transaction:
         return transaction
 
-    return {"message": "Transaction not found"}
+    return {"message": "Transaction is not found"}
