@@ -19,3 +19,12 @@ class Transaction(Base):
     status = Column(String, default="Active")
     start_time = Column(DateTime)
     stop_time = Column(DateTime)
+
+
+class MeterValue(Base):
+    __tablename__ = "meter_values"
+
+    id = Column(Integer, primary_key=True, index=True)
+    transaction_id = Column(Integer)
+    timestamp = Column(DateTime)
+    energy_wh = Column(Integer)
