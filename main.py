@@ -10,7 +10,7 @@ import json
 
 app = FastAPI()
 
-Base.metadata.create_all(bind=engine)
+Base.metadata.create_all(bind=engine)  #automatically create database tables, current models structure.
 
 app.include_router(chargers.router)
 app.include_router(transactions.router)
@@ -41,4 +41,9 @@ async def websocket_endpoint(websocket: WebSocket):
 
     except WebSocketDisconnect:
 
+        manager.disconnect(websocket)
+
+    except Exception as e:
+
+        print("WebSocket Error:", e)
         manager.disconnect(websocket)
